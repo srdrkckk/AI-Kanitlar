@@ -49,10 +49,17 @@ $\eta$.
 ## Lean verification
 
 ```sh
-lake exe cache get Mathlib.Analysis.Complex.Trigonometric Mathlib.Analysis.PSeries Mathlib.MeasureTheory.Constructions.BorelSpace.Real Mathlib.MeasureTheory.Measure.Real Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring
+lake exe cache get Mathlib.Analysis.Complex.Trigonometric Mathlib.Analysis.PSeries Mathlib.Analysis.SpecialFunctions.Bernstein Mathlib.Analysis.Calculus.Deriv.MeanValue Mathlib.Analysis.Calculus.Deriv.Shift Mathlib.MeasureTheory.Integral.DominatedConvergence Mathlib.MeasureTheory.Integral.Bochner.Set Mathlib.MeasureTheory.Constructions.BorelSpace.Real Mathlib.MeasureTheory.Measure.Real Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring
 lake build
 ```
 
-The Lean file verifies absolute convergence, positivity, the complex
-boundary derivative, interval geometry, and the finite-measure contradiction. The Laplace-transform and convolution steps are given
-above as written arguments.
+The formalization is partial. `PereiraPloskerBoundary.lean` checks absolute
+convergence, positivity, the complex boundary derivative, and the existence
+of a negative integrated pulse test for every nonzero finite positive measure
+supported on the nonnegative half-line. `LaplacePositivity.lean` checks
+positivity of closed interval tests when the sampled exponential moments
+agree with a completely monotone function.
+
+The identification of the explicit Dirichlet product with the exponential
+moments of the tilted convolution, and the identification of the unweighted
+convolution tests with the pulse-overlap integrals, remain written arguments.
