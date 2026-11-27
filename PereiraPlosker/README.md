@@ -49,17 +49,18 @@ $\eta$.
 ## Lean verification
 
 ```sh
-lake exe cache get Mathlib.Analysis.Complex.Trigonometric Mathlib.Analysis.PSeries Mathlib.Analysis.SpecialFunctions.Bernstein Mathlib.Analysis.Calculus.Deriv.MeanValue Mathlib.Analysis.Calculus.Deriv.Shift Mathlib.MeasureTheory.Integral.DominatedConvergence Mathlib.MeasureTheory.Integral.Bochner.Set Mathlib.MeasureTheory.Constructions.BorelSpace.Real Mathlib.MeasureTheory.Measure.Real Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring
+lake exe cache get Mathlib.Analysis.Complex.Trigonometric Mathlib.Analysis.PSeries Mathlib.Analysis.SpecialFunctions.Bernstein Mathlib.Analysis.Calculus.Deriv.MeanValue Mathlib.Analysis.Calculus.Deriv.Shift Mathlib.MeasureTheory.Integral.DominatedConvergence Mathlib.MeasureTheory.Integral.Bochner.Set Mathlib.MeasureTheory.Integral.Prod Mathlib.MeasureTheory.Measure.Lebesgue.Basic Mathlib.MeasureTheory.Constructions.BorelSpace.Real Mathlib.MeasureTheory.Measure.Real Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring
 lake build
 ```
 
 The formalization is partial. `PereiraPloskerBoundary.lean` checks absolute
 convergence, positivity, the complex boundary derivative, and the existence
 of a negative integrated pulse test for every nonzero finite positive measure
-supported on the nonnegative half-line. `LaplacePositivity.lean` checks
+supported on the nonnegative half-line. It also checks the Fubini step
+identifying each pulse's integral with the overlap integral and proves that
+the resulting signed pulse convolution cannot be nonnegative almost everywhere. `LaplacePositivity.lean` checks
 positivity of closed interval tests when the sampled exponential moments
 agree with a completely monotone function.
 
-The identification of the explicit Dirichlet product with the exponential
-moments of the tilted convolution, and the identification of the unweighted
-convolution tests with the pulse-overlap integrals, remain written arguments.
+The connection between the explicit Dirichlet product and the sampled
+exponential moments of the tilted convolution remains a written argument.

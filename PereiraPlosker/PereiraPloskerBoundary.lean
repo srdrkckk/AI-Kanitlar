@@ -1,3 +1,5 @@
+import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
+import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Integral.Bochner.Set
 import Mathlib.Analysis.Complex.Trigonometric
 import Mathlib.Analysis.PSeries
@@ -18,7 +20,7 @@ is part of the written proof.
 -/
 
 open Filter Finset Function MeasureTheory
-open scoped BigOperators Topology
+open scoped BigOperators Topology ENNReal
 
 namespace PereiraPloskerBoundary
 
@@ -511,6 +513,72 @@ private theorem overlap_positive_witness {n : ℕ} {a b u : ℝ}
   have h₄ : hi ≤ b + u := min_le_right _ _
   exact ⟨(lo + hi) / 2, ⟨by linarith, by linarith⟩, ⟨by linarith, by linarith⟩⟩
 
+/-- The overlap formula equals the actual Lebesgue measure of the
+intersection with the translated half-open pulse. -/
+theorem volume_test_pulse (n : ℕ) (a b u : ℝ) :
+    volume (testInterval n ∩ {t | t - u ∈ Set.Ico a b}) =
+      ENNReal.ofReal (overlapLength n a b u) := by
+  let l := max (23 * scale n / 2) (a + u)
+  let r := min (47 * scale n / 4) (b + u)
+  have hl : Set.Ioo l r ⊆ testInterval n ∩ {t | t - u ∈ Set.Ico a b} := by
+    intro t ht
+    exact ⟨⟨(le_max_left _ _).trans ht.1.le, ht.2.le.trans (min_le_left _ _)⟩,
+      ⟨by linarith [(le_max_right _ _).trans ht.1.le],
+        by linarith [ht.2.trans_le (min_le_right _ _)]⟩⟩
+  have hu : testInterval n ∩ {t | t - u ∈ Set.Ico a b} ⊆ Set.Icc l r := by
+    intro t ht
+    exact ⟨max_le ht.1.1 (by linarith [ht.2.1]),
+      le_min ht.1.2 (by linarith [ht.2.2])⟩
+  have hlow := measure_mono (μ := volume) hl
+  have hhigh := measure_mono (μ := volume) hu
+  rw [Real.volume_Ioo] at hlow
+  rw [Real.volume_Icc] at hhigh
+  have he : ENNReal.ofReal (r-l) = ENNReal.ofReal (overlapLength n a b u) := by
+    change ENNReal.ofReal (r-l) = ENNReal.ofReal (max 0 (r-l))
+    by_cases h : 0 ≤ r-l
+    · rw [max_eq_right h]
+    · rw [max_eq_left (le_of_not_ge h), ENNReal.ofReal_eq_zero.mpr (le_of_not_ge h),
+        ENNReal.ofReal_zero]
+  rw [he] at hlow hhigh
+  exact le_antisymm hhigh hlow
+
+/-- A single pulse's overlap integral is the interval integral of its convolution. -/
+theorem integrated_pulse_eq_overlap (μ : Measure ℝ) [IsFiniteMeasure μ]
+    (n : ℕ) (a b : ℝ) :
+    (∫ t in testInterval n, (∫ u, (Set.Ico a b).indicator (fun _ => (1 : ℝ)) (t-u) ∂μ)) =
+      ∫ u, overlapLength n a b u ∂μ := by
+  let ν : Measure ℝ := volume.restrict (testInterval n)
+  have hfinite : ν Set.univ ≠ ∞ := by
+    simp only [ν, Measure.restrict_apply_univ, testInterval, Real.volume_Icc]
+    exact ENNReal.ofReal_ne_top
+  let : IsFiniteMeasure ν := ⟨lt_top_iff_ne_top.mpr hfinite⟩
+  let pulse (t u : ℝ) : ℝ := (Set.Ico a b).indicator (fun _ => 1) (t-u)
+  have hm : Measurable (Function.uncurry pulse) := by
+    have hp : Measurable ((Set.Ico a b).indicator (fun _ => (1 : ℝ))) :=
+      measurable_const.indicator measurableSet_Ico
+    exact hp.comp (measurable_fst.sub measurable_snd)
+  have hI : Integrable (Function.uncurry pulse) (ν.prod μ) := by
+    apply Integrable.of_bound hm.aestronglyMeasurable 1
+    filter_upwards [] with x
+    change ‖(Set.Ico a b).indicator (fun _ => (1 : ℝ)) (x.1-x.2)‖ ≤ 1
+    by_cases hx : x.1-x.2 ∈ Set.Ico a b <;> simp [Set.indicator, hx]
+  change (∫ t, (∫ u, pulse t u ∂μ) ∂ν) = _
+  rw [integral_integral_swap hI]
+  apply integral_congr_ae
+  filter_upwards [] with u
+  have hp : MeasurableSet { t : ℝ | t-u ∈ Set.Ico a b } :=
+    measurableSet_Ico.preimage (measurable_id.sub measurable_const)
+  have eq : (fun t => pulse t u) = ({t | t-u ∈ Set.Ico a b} : Set ℝ).indicator (1 : ℝ → ℝ) := by
+    funext t
+    rfl
+  rw [eq, integral_indicator_one hp]
+  unfold Measure.real
+  rw [show ν {t | t-u ∈ Set.Ico a b} = volume (testInterval n ∩ {t | t-u ∈ Set.Ico a b}) by
+    rw [Measure.restrict_apply hp, Set.inter_comm]]
+  rw [volume_test_pulse, ENNReal.toReal_ofReal (overlap_nonneg _ _ _ _)]
+
+#print axioms integrated_pulse_eq_overlap
+
 def positiveOverlap (n : ℕ) (u : ℝ) : ℝ :=
   overlapLength n 1 2 u +
     ∑ m ∈ range (n+1), coefficient m * overlapLength n (10 * scale m) (11 * scale m) u
@@ -646,6 +714,160 @@ theorem exists_negative_overlap_test (μ : Measure ℝ) [IsFiniteMeasure μ]
   obtain ⟨n, hn⟩ := hg
   exact no_positive_overlap_tests μ hsupp n
     (ENNReal.toReal_pos (ne_of_gt hn) (measure_ne_top μ _)) h
+
+/-- Convolution of a half-open pulse with a finite measure. -/
+def pulseConvolution (μ : Measure ℝ) (a b t : ℝ) : ℝ :=
+  ∫ u, (Set.Ico a b).indicator (fun _ => (1 : ℝ)) (t-u) ∂μ
+
+private theorem pulseConvolution_integrable (μ ν : Measure ℝ)
+    [IsFiniteMeasure μ] [IsFiniteMeasure ν] (a b : ℝ) :
+    Integrable (pulseConvolution μ a b) ν := by
+  let pulse (t u : ℝ) : ℝ := (Set.Ico a b).indicator (fun _ => 1) (t-u)
+  have hm : Measurable (Function.uncurry pulse) := by
+    have hp : Measurable ((Set.Ico a b).indicator (fun _ => (1 : ℝ))) :=
+      measurable_const.indicator measurableSet_Ico
+    exact hp.comp (measurable_fst.sub measurable_snd)
+  have hI : Integrable (Function.uncurry pulse) (ν.prod μ) := by
+    apply Integrable.of_bound hm.aestronglyMeasurable 1
+    filter_upwards [] with x
+    change ‖(Set.Ico a b).indicator (fun _ => (1 : ℝ)) (x.1-x.2)‖ ≤ 1
+    by_cases hx : x.1-x.2 ∈ Set.Ico a b <;> simp [Set.indicator, hx]
+  exact hI.integral_prod_left
+
+/-- On a test interval all positive pulses that can contribute are in this
+finite sum. All omitted negative pulses can only decrease the convolution. -/
+def truncatedPositive (μ : Measure ℝ) (n : ℕ) (t : ℝ) : ℝ :=
+  pulseConvolution μ 1 2 t +
+    ∑ m ∈ range (n+1), coefficient m * pulseConvolution μ (10*scale m) (11*scale m) t
+
+def singleNegative (μ : Measure ℝ) (n : ℕ) (t : ℝ) : ℝ :=
+  coefficient n * pulseConvolution μ (11*scale n) (12*scale n) t
+
+theorem integral_truncatedPositive (μ : Measure ℝ) [IsFiniteMeasure μ] (n : ℕ) :
+    (∫ t in testInterval n, truncatedPositive μ n t) = ∫ u, positiveOverlap n u ∂μ := by
+  let ν : Measure ℝ := volume.restrict (testInterval n)
+  have hfinite : ν Set.univ ≠ ∞ := by
+    simp only [ν, Measure.restrict_apply_univ, testInterval, Real.volume_Icc]
+    exact ENNReal.ofReal_ne_top
+  let : IsFiniteMeasure ν := ⟨lt_top_iff_ne_top.mpr hfinite⟩
+  have hL (m : ℕ) : Integrable
+      (fun t => coefficient m * pulseConvolution μ (10*scale m) (11*scale m) t) ν :=
+    (pulseConvolution_integrable μ ν _ _).const_mul _
+  have hR (m : ℕ) : Integrable
+      (fun u => coefficient m * overlapLength n (10*scale m) (11*scale m) u) μ := by
+    have hs : 0 < scale m := by unfold scale; positivity
+    exact (overlap_integrable μ n (by linarith : 10*scale m ≤ 11*scale m)).const_mul _
+  unfold truncatedPositive positiveOverlap
+  rw [integral_add (pulseConvolution_integrable μ ν 1 2)
+      (integrable_finsetSum _ (fun m _ => hL m)),
+    integral_add (overlap_integrable μ n (by norm_num : (1 : ℝ) ≤ 2))
+      (integrable_finsetSum _ (fun m _ => hR m))]
+  rw [integral_finsetSum _ (fun m _ => hL m), integral_finsetSum _ (fun m _ => hR m)]
+  have hEq (a b : ℝ) : (∫ t, pulseConvolution μ a b t ∂ν) =
+      ∫ u, overlapLength n a b u ∂μ := integrated_pulse_eq_overlap μ n a b
+  simp only [integral_const_mul, hEq]
+
+theorem integral_singleNegative (μ : Measure ℝ) [IsFiniteMeasure μ] (n : ℕ) :
+    (∫ t in testInterval n, singleNegative μ n t) = ∫ u, negativeOverlap n u ∂μ := by
+  simp only [singleNegative, negativeOverlap, integral_const_mul]
+  rw [show (∫ t in testInterval n, pulseConvolution μ (11*scale n) (12*scale n) t) =
+    ∫ u, overlapLength n (11*scale n) (12*scale n) u ∂μ from
+      integrated_pulse_eq_overlap μ n _ _]
+
+/-- Every nonzero finite positive measure on the nonnegative axis gives a
+test interval on which the current negative pulse exceeds all eligible
+positive pulses in integrated convolution mass. -/
+theorem exists_negative_pulse_integral (μ : Measure ℝ) [IsFiniteMeasure μ]
+    (hsupp : ∀ᵐ u ∂μ, 0 ≤ u) (hμ : μ ≠ 0) :
+    ∃ n, (∫ t in testInterval n, truncatedPositive μ n t) <
+          ∫ t in testInterval n, singleNegative μ n t := by
+  simpa only [integral_truncatedPositive, integral_singleNegative] using
+    exists_negative_overlap_test μ hsupp hμ
+
+#print axioms exists_negative_pulse_integral
+
+/-- The explicit convolution of the signed pulse density with the measure,
+written as the difference of its positive and negative pulse series. -/
+def signedPulseConvolution (μ : Measure ℝ) (t : ℝ) : ℝ :=
+  pulseConvolution μ 1 2 t +
+    (∑' m, coefficient m * pulseConvolution μ (10*scale m) (11*scale m) t) -
+    (∑' m, coefficient m * pulseConvolution μ (11*scale m) (12*scale m) t)
+
+private theorem pulseConvolution_nonneg (μ : Measure ℝ) (a b t : ℝ) :
+    0 ≤ pulseConvolution μ a b t := by
+  apply integral_nonneg
+  intro u
+  by_cases h : t-u ∈ Set.Ico a b <;> simp [Set.indicator, h]
+
+private theorem later_pulse_zero (μ : Measure ℝ)
+    (hsupp : ∀ᵐ u ∂μ, 0 ≤ u) {n m : ℕ} (hm : n < m) {t a b : ℝ}
+    (ht : t ∈ testInterval n) (ha : 10 * scale m ≤ a) :
+    pulseConvolution μ a b t = 0 := by
+  have hpow : scale (n+1) ≤ scale m := by
+    unfold scale
+    exact pow_le_pow_right₀ (by norm_num) (by omega)
+  have hn : 0 < scale n := by unfold scale; positivity
+  unfold pulseConvolution
+  rw [← integral_zero ℝ]
+  apply integral_congr_ae
+  filter_upwards [hsupp] with u hu
+  have h : t-u ∉ Set.Ico a b := by
+    intro hmem
+    linarith [ht.2, hmem.1, scale_succ n]
+  simp [Set.indicator, h]
+
+theorem signedPulseConvolution_le (μ : Measure ℝ)
+    (hsupp : ∀ᵐ u ∂μ, 0 ≤ u) {n : ℕ} {t : ℝ} (ht : t ∈ testInterval n) :
+    signedPulseConvolution μ t ≤ truncatedPositive μ n t - singleNegative μ n t := by
+  have hpos :
+      (∑' m, coefficient m * pulseConvolution μ (10*scale m) (11*scale m) t) =
+      ∑ m ∈ range (n+1), coefficient m * pulseConvolution μ (10*scale m) (11*scale m) t := by
+    apply tsum_eq_sum
+    intro m hm
+    have hnm := Nat.lt_of_succ_le (Nat.le_of_not_gt (fun h => hm (mem_range.mpr h)))
+    rw [later_pulse_zero μ hsupp hnm ht le_rfl, mul_zero]
+  have hneg :
+      (∑' m, coefficient m * pulseConvolution μ (11*scale m) (12*scale m) t) =
+      ∑ m ∈ range (n+1), coefficient m * pulseConvolution μ (11*scale m) (12*scale m) t := by
+    apply tsum_eq_sum
+    intro m hm
+    have hnm := Nat.lt_of_succ_le (Nat.le_of_not_gt (fun h => hm (mem_range.mpr h)))
+    have hs : 0 < scale m := by unfold scale; positivity
+    rw [later_pulse_zero μ hsupp hnm ht (by linarith), mul_zero]
+  unfold signedPulseConvolution truncatedPositive singleNegative
+  rw [hpos, hneg]
+  apply sub_le_sub_left
+  apply single_le_sum (f := fun m => coefficient m *
+    pulseConvolution μ (11 * scale m) (12 * scale m) t)
+  · exact fun m _ => mul_nonneg (coefficient_nonneg _) (pulseConvolution_nonneg μ _ _ _)
+  · simp
+
+/-- The signed pulse convolution cannot be nonnegative almost everywhere. -/
+theorem not_ae_nonnegative_signedPulseConvolution (μ : Measure ℝ) [IsFiniteMeasure μ]
+    (hsupp : ∀ᵐ u ∂μ, 0 ≤ u) (hμ : μ ≠ 0) :
+    ¬ ∀ᵐ t ∂(volume : Measure ℝ), 0 ≤ signedPulseConvolution μ t := by
+  intro hp
+  obtain ⟨n, hn⟩ := exists_negative_pulse_integral μ hsupp hμ
+  let ν : Measure ℝ := volume.restrict (testInterval n)
+  have hfinite : ν Set.univ ≠ ∞ := by
+    simp only [ν, Measure.restrict_apply_univ, testInterval, Real.volume_Icc]
+    exact ENNReal.ofReal_ne_top
+  let : IsFiniteMeasure ν := ⟨lt_top_iff_ne_top.mpr hfinite⟩
+  have hP : Integrable (truncatedPositive μ n) ν := by
+    unfold truncatedPositive
+    apply (pulseConvolution_integrable μ ν _ _).add
+    exact integrable_finsetSum _ fun _ _ => (pulseConvolution_integrable μ ν _ _).const_mul _
+  have hN : Integrable (singleNegative μ n) ν :=
+    (pulseConvolution_integrable μ ν _ _).const_mul _
+  apply (not_le_of_gt hn)
+  apply integral_mono_ae hN hP
+  have hp' : ∀ᵐ t ∂ν, 0 ≤ signedPulseConvolution μ t :=
+    ae_restrict_of_ae hp
+  have hmem : ∀ᵐ t ∂ν, t ∈ testInterval n := ae_restrict_mem measurableSet_Icc
+  filter_upwards [hp', hmem] with t htp htm
+  exact sub_nonneg.mp (htp.trans (signedPulseConvolution_le μ hsupp htm))
+
+#print axioms not_ae_nonnegative_signedPulseConvolution
 
 #print axioms exists_negative_overlap_test
 #print axioms no_positive_overlap_tests
