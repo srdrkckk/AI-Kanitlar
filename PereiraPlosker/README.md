@@ -49,7 +49,7 @@ $\eta$.
 ## Lean verification
 
 ```sh
-lake exe cache get Mathlib.Analysis.Complex.Trigonometric Mathlib.Analysis.PSeries Mathlib.Analysis.SpecialFunctions.Bernstein Mathlib.Analysis.Calculus.Deriv.MeanValue Mathlib.Analysis.Calculus.Deriv.Shift Mathlib.MeasureTheory.Integral.DominatedConvergence Mathlib.MeasureTheory.Integral.Bochner.Set Mathlib.MeasureTheory.Integral.Prod Mathlib.MeasureTheory.Measure.Lebesgue.Basic Mathlib.MeasureTheory.Constructions.BorelSpace.Real Mathlib.MeasureTheory.Measure.Real Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring
+lake exe cache get Mathlib.Analysis.Complex.Trigonometric Mathlib.Analysis.PSeries Mathlib.Analysis.SpecialFunctions.Bernstein Mathlib.Analysis.SpecialFunctions.Integrals.Basic Mathlib.Analysis.SpecialFunctions.ImproperIntegrals Mathlib.MeasureTheory.Group.IntegralConvolution Mathlib.MeasureTheory.Integral.Bochner.SumMeasure Mathlib.Analysis.Calculus.Deriv.MeanValue Mathlib.Analysis.Calculus.Deriv.Shift Mathlib.MeasureTheory.Integral.DominatedConvergence Mathlib.MeasureTheory.Integral.Bochner.Set Mathlib.MeasureTheory.Integral.Prod Mathlib.MeasureTheory.Measure.Lebesgue.Basic Mathlib.MeasureTheory.Constructions.BorelSpace.Real Mathlib.MeasureTheory.Measure.Real Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring
 lake build
 ```
 
@@ -62,5 +62,10 @@ the resulting signed pulse convolution cannot be nonnegative almost everywhere. 
 positivity of closed interval tests when the sampled exponential moments
 agree with a completely monotone function.
 
-The connection between the explicit Dirichlet product and the sampled
-exponential moments of the tilted convolution remains a written argument.
+`LaplaceTransform.lean` checks the Laplace transform of the full damped pulse
+series, the exponential smoothing factor, the atomic representation of positive
+Dirichlet coefficients, and the product rule for the damped convolution.
+
+The formalization still needs to identify the damped convolution with the
+exponentially weighted signed convolution used by the obstruction theorem
+and assemble the no-multiplier conclusion with the moment tests.

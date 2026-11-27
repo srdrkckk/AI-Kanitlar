@@ -1,5 +1,5 @@
 name = "ai-kanitlar"
-defaultTargets = ["PereiraPloskerBoundary", "LaplacePositivity"]
+defaultTargets = ["PereiraPloskerBoundary", "LaplacePositivity", "LaplaceTransform"]
 
 [[lean_lib]]
 name = "PereiraPloskerBoundary"
@@ -11,3 +11,6 @@ rev = "v4.35.0"
 
 [[lean_lib]]
 name = "LaplacePositivity"
+
+[[lean_lib]]
+name = "LaplaceTransform"
