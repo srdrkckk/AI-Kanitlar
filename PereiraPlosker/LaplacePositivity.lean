@@ -1,3 +1,4 @@
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.LebesgueDifferentiationThm
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.Topology.MetricSpace.ThickenedIndicator
 import Mathlib.MeasureTheory.Integral.Bochner.Set
@@ -271,5 +272,64 @@ theorem interval_test_nonneg
   ring
 
 #print axioms interval_test_nonneg
+
+private noncomputable def realExpCoordinate (t : ℝ) : I :=
+  ⟨Real.exp (-max t 0), (Real.exp_pos _).le,
+    Real.exp_le_one_iff.mpr (neg_nonpos.mpr (le_max_right _ _))⟩
+
+/-- If the integer Laplace samples of an exponentially weighted density
+come from a completely monotone function, the density is a.e. nonnegative. -/
+theorem ae_nonneg_of_laplace_samples {w : ℝ → ℝ} (hw : Integrable w)
+    (hw0 : ∀ t ≤ 0, w t = 0) {g : ℝ → ℝ} (hg : CompletelyMonotone g)
+    (hm : ∀ k : ℕ, (∫ t, w t * Real.exp (-(k : ℝ) * t)) = g ((k : ℝ)+1)) :
+    ∀ᵐ t, 0 ≤ w t := by
+  have hT : Measurable realExpCoordinate := by
+    apply Measurable.subtype_mk
+    exact (Real.continuous_exp.comp (continuous_id.max continuous_const).neg).measurable
+  have hm' (k : ℕ) : (∫ t, w t * (realExpCoordinate t : ℝ)^k) = g ((k : ℝ)+1) := by
+    rw [← hm]
+    apply integral_congr_ae
+    filter_upwards [] with t
+    by_cases ht : 0 ≤ t
+    · congr 1
+      change Real.exp (-max t 0)^k = _
+      rw [max_eq_left ht, ← Real.exp_nat_mul]
+      congr 1
+      ring
+    · simp [hw0 _ (le_of_not_ge ht)]
+  have hh (a b : ℝ) (ha : 0 < a) : 0 ≤ ∫ t in Set.Icc a b, w t := by
+    let s : Set I := Set.Icc (realExpCoordinate b) (realExpCoordinate a)
+    by_cases hab : a ≤ b
+    · have he : realExpCoordinate ⁻¹' s = Set.Icc a b := by
+        ext t
+        change (Real.exp (-max b 0) ≤ Real.exp (-max t 0) ∧
+          Real.exp (-max t 0) ≤ Real.exp (-max a 0)) ↔ (a ≤ t ∧ t ≤ b)
+        rw [max_eq_left (ha.le.trans hab), max_eq_left ha.le,
+          Real.exp_le_exp, Real.exp_le_exp, neg_le_neg_iff, neg_le_neg_iff]
+        by_cases ht : 0 ≤ t
+        · rw [max_eq_left ht, and_comm]
+        · rw [max_eq_right (le_of_not_ge ht)]
+          constructor <;> intro h <;> linarith [h.1, h.2]
+      rw [← he]
+      exact closed_test_nonneg volume hw hT hg hm' s isClosed_Icc
+    · rw [Set.Icc_eq_empty hab, setIntegral_empty]
+  let A (b : ℝ) := ∫ t in 0..b, w t
+  have hmono : MonotoneOn A (Set.Ioi 0) := by
+    intro a ha b _ hab
+    have he := intervalIntegral.integral_add_adjacent_intervals
+      (hw.intervalIntegrable (a := 0) (b := a)) (hw.intervalIntegrable (a := a) (b := b))
+    have h := hh a b ha
+    rw [integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le hab] at h
+    change (∫ t in 0..a, w t) ≤ ∫ t in 0..b, w t
+    linarith
+  filter_upwards [LocallyIntegrable.ae_hasDerivAt_integral hw.locallyIntegrable] with t ht
+  by_cases h : 0 < t
+  · have hder := (ht 0).hasDerivWithinAt (s := Set.Ioi 0)
+    have hnn := hmono.derivWithin_nonneg (x := t)
+    rw [hder.derivWithin (isOpen_Ioi.uniqueDiffWithinAt h)] at hnn
+    exact hnn
+  · rw [hw0 t (le_of_not_gt h)]
+
+#print axioms ae_nonneg_of_laplace_samples
 
 end LaplacePositivity

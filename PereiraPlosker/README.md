@@ -28,9 +28,10 @@ with baseline $1$ on $[1,2)$, and with values $b_j$ on $[10L_j,11L_j)$
 and $-b_j$ on $[11L_j,12L_j)$, and zero elsewhere. A hypothetical
 positive Dirichlet multiplier defines a nonzero finite positive measure
 $\nu$ supported on $[0,\infty)$. Set $\eta=(e^{-t}\mathbf 1_{t\ge0}\,dt)*\nu$.
-Bernstein's theorem and uniqueness of the Laplace transform then imply
-that complete monotonicity of the product divided by $z(z+1)$ forces
-$f*\eta\ge0$ almost everywhere.
+Complete monotonicity of the product divided by $z(z+1)$ implies
+$f*\eta\ge0$ almost everywhere. The Lean proof uses finite differences
+of sampled Laplace values, Bernstein polynomial approximation, and
+Lebesgue differentiation to obtain this implication.
 
 Fix $R$ with $c=\eta([0,R])>0$. On $I_j=[11.5L_j,11.75L_j]$, for
 large $j$, lags in $[0,R]$ contribute $-cb_j$ throughout. All positive
@@ -49,23 +50,25 @@ $\eta$.
 ## Lean verification
 
 ```sh
-lake exe cache get Mathlib.Analysis.Complex.Trigonometric Mathlib.Analysis.PSeries Mathlib.Analysis.SpecialFunctions.Bernstein Mathlib.Analysis.SpecialFunctions.Integrals.Basic Mathlib.Analysis.SpecialFunctions.ImproperIntegrals Mathlib.MeasureTheory.Group.IntegralConvolution Mathlib.MeasureTheory.Integral.Bochner.SumMeasure Mathlib.Analysis.Calculus.Deriv.MeanValue Mathlib.Analysis.Calculus.Deriv.Shift Mathlib.MeasureTheory.Integral.DominatedConvergence Mathlib.MeasureTheory.Integral.Bochner.Set Mathlib.MeasureTheory.Integral.Prod Mathlib.MeasureTheory.Measure.Lebesgue.Basic Mathlib.MeasureTheory.Constructions.BorelSpace.Real Mathlib.MeasureTheory.Measure.Real Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring
+lake exe cache get Mathlib.Analysis.Complex.Trigonometric Mathlib.Analysis.PSeries Mathlib.Analysis.SpecialFunctions.Bernstein Mathlib.Analysis.SpecialFunctions.Integrals.Basic Mathlib.Analysis.SpecialFunctions.ImproperIntegrals Mathlib.MeasureTheory.Group.IntegralConvolution Mathlib.MeasureTheory.Integral.Bochner.SumMeasure Mathlib.Analysis.Calculus.Deriv.MeanValue Mathlib.Analysis.Calculus.Deriv.Shift Mathlib.MeasureTheory.Integral.DominatedConvergence Mathlib.MeasureTheory.Integral.Bochner.Set Mathlib.MeasureTheory.Integral.Prod Mathlib.MeasureTheory.Measure.Lebesgue.Basic Mathlib.MeasureTheory.Constructions.BorelSpace.Real Mathlib.MeasureTheory.Measure.Real Mathlib.Tactic.Linarith Mathlib.Tactic.Positivity Mathlib.Tactic.Ring Mathlib.MeasureTheory.Integral.IntervalIntegral.LebesgueDifferentiationThm Mathlib.Analysis.Calculus.IteratedDeriv.Lemmas
 lake build
 ```
 
-The formalization is partial. `PereiraPloskerBoundary.lean` checks absolute
-convergence, positivity, the complex boundary derivative, and the existence
-of a negative integrated pulse test for every nonzero finite positive measure
-supported on the nonnegative half-line. It also checks the Fubini step
-identifying each pulse's integral with the overlap integral and proves that
-the resulting signed pulse convolution cannot be nonnegative almost everywhere. `LaplacePositivity.lean` checks
-positivity of closed interval tests when the sampled exponential moments
-agree with a completely monotone function.
+The project uses Lean 4.35.0. Its final theorem,
+`LaplaceTransform.no_positive_dirichlet_multiplier_above_one`, rules
+out every nonzero positive-coefficient generalized Dirichlet multiplier
+with nonnegative exponents and absolute convergence at `s = 1`.
+The conclusion uses smoothness and the sign conditions on all iterated
+derivatives for `s > 1`.
 
-`LaplaceTransform.lean` checks the Laplace transform of the full damped pulse
-series, the exponential smoothing factor, the atomic representation of positive
-Dirichlet coefficients, and the product rule for the damped convolution.
+- `PereiraPloskerBoundary.lean` verifies absolute convergence of the expanded
+  series, positivity on the real axis to the right of the boundary, the
+  boundary zero and derivative, and the signed convolution obstruction.
+- `LaplacePositivity.lean` derives almost-everywhere positivity of a signed
+  density from its sampled Laplace values under complete monotonicity.
+- `LaplaceTransform.lean` proves the Laplace identities, connects the
+  obstruction to the Dirichlet multiplier, and states the result in the
+  original coordinate `s`.
 
-The formalization still needs to identify the damped convolution with the
-exponentially weighted signed convolution used by the obstruction theorem
-and assemble the no-multiplier conclusion with the moment tests.
+The axiom audit of the final theorem reports `propext`, `Classical.choice`,
+and `Quot.sound`. The proof has no `sorry` or project-specific axioms.
